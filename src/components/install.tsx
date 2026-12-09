@@ -8,7 +8,7 @@ function InstallSteps({ onClose }: { onClose: () => void }) {
     <Modal title="Install the Hub" onClose={onClose} footer={<button className="btn btn-primary" onClick={onClose}>Done</button>}>
       {isIos() ? (
         <ol className="stack-sm">
-          <li>Tap the <b>Share</b> button: the square with an arrow pointing up (in Safari at the bottom, in Chrome at the top right).</li>
+          <li>Tap the <b>Share</b> button: the square with an arrow pointing up. If you can't see it, tap <b>⋯</b> first.</li>
           <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
         </ol>
       ) : (
