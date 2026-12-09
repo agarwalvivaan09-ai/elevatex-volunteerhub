@@ -104,7 +104,7 @@ function ApplicationModal({ a, onClose }: { a: Application; onClose: () => void 
       <div><div className="small muted" style={{ marginBottom: 4 }}>Why they want to join</div><p className="prose">{a.why}</p></div>
       <Field label="HR notes (only HR and the top four see these)"><textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Interview on Friday, good fit for Marketing." /></Field>
       <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} disabled={busy || notes === (a.hrNotes ?? '')} onClick={() => run(() => api.setApplicationStatus(a, a.status, notes), 'Notes saved')}>Save notes</button>
-      {a.status === 'accepted' && !can.canAddApplicant && <div className="callout info">Accepted. The Head of HR or leadership will add them to the Hub, and they'll get an email to set their password.</div>}
+      {a.status === 'accepted' && !can.canAddApplicant && <div className="callout info">Accepted. The Head of HR or leadership will add them to the Hub, and they'll get an invitation email.</div>}
     </Modal>
   );
 }

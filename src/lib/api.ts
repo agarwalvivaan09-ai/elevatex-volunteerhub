@@ -19,7 +19,7 @@ import {
   writeBatch,
   type DocumentData,
 } from 'firebase/firestore';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { sendPasswordResetEmail, sendSignInLinkToEmail } from 'firebase/auth';
 import { auth, createAuthAccount, db } from './firebase';
 import type { Activity, Announcement, Application, ApplicationStatus, CertKind, CertRequest, LibraryDoc, Photo, Poll, PostAudience, DeptRequest, Department, EdpiRecord, Feedback, Participation, Position, Role, Task, TaskStatus, UserProfile } from './types';
 import { TYPE_LABEL } from './types';
@@ -172,14 +172,42 @@ export async function addMember(input: MemberInput) {
   });
   let inviteSent = true;
   try {
-    await sendPasswordResetEmail(auth, email);
+    await sendSignInEmail(email);
   } catch {
     inviteSent = false;
   }
   return { uid: newUid, inviteSent };
 }
 
-export const sendInvite = (email: string) => sendPasswordResetEmail(auth, email);
+export const sendInvite = (email: string) => sendSignInEmail(email);
+
+// ---------------------------------------------------------------- sign-in emails
+/** Where the email links bring people back to: the Hub itself. */
+const hubUrl = () => new URL(import.meta.env.BASE_URL, window.location.origin).href;
+/** Remembers which address a sign-in link was sent to, so opening it on this device signs straight in. */
+export const EMAIL_FOR_SIGN_IN = 'elevatex.emailForSignIn';
+
+/**
+ * Emails a one-click sign-in link: no password to set or remember.
+ * If "Email link" sign-in is not switched on in the Firebase console yet, it falls
+ * back to the "choose a password" email, so invites and sign-in never break.
+ * `thisDevice` is true when the person asked for the link themselves on this device.
+ */
+export async function sendSignInEmail(email: string, thisDevice = false): Promise<'link' | 'password'> {
+  const address = email.trim().toLowerCase();
+  try {
+    await sendSignInLinkToEmail(auth, address, { url: hubUrl(), handleCodeInApp: true });
+    if (thisDevice) localStorage.setItem(EMAIL_FOR_SIGN_IN, address);
+    return 'link';
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'auth/operation-not-allowed') throw e;
+    await sendPasswordEmail(address);
+    return 'password';
+  }
+}
+
+/** "Choose a new password" email whose Continue button leads back to the Hub. */
+export const sendPasswordEmail = (email: string) => sendPasswordResetEmail(auth, email.trim(), { url: hubUrl() });
 
 export async function updateMember(memberUid: string, patch: Partial<Pick<UserProfile, 'role' | 'positionId' | 'departmentId' | 'title' | 'status' | 'responsibilities' | 'name'>>, before?: UserProfile) {
   await updateDoc(doc(db, 'users', memberUid), { ...patch, updatedAt: serverTimestamp() });

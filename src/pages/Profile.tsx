@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { sendPasswordResetEmail } from 'firebase/auth';
 import { useMe } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import * as api from '../lib/api';
-import { auth } from '../lib/firebase';
 import { ROLE_LABEL } from '../lib/types';
 import { Field, useAction } from '../components/ui';
 
@@ -51,8 +49,8 @@ export function ProfilePage() {
           </section>
           <section className="card card-pad stack">
             <h2>Password</h2>
-            <p className="small muted">We'll email you a secure link to set a new password.</p>
-            <button className="btn" disabled={busy} onClick={() => run(() => sendPasswordResetEmail(auth, profile.email), 'Check your email for the link')}>Send password reset email</button>
+            <p className="small muted">We'll email you a secure link to choose a new password.</p>
+            <button className="btn" disabled={busy} onClick={() => run(() => api.sendPasswordEmail(profile.email), 'Check your email for the link')}>Send password reset email</button>
           </section>
         </div>
       </div>

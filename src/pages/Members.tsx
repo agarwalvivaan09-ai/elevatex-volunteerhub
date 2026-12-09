@@ -182,7 +182,7 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
   if (done)
     return (
       <Modal title="Person added" onClose={onClose} footer={<button className="btn btn-primary" onClick={onClose}>Done</button>}>
-        <div className="callout"><b>{f.name}</b> can now sign in as <b>{pos?.title}</b>. {done.inviteSent ? <>An email has been sent to <b>{f.email}</b> to set their password (ask them to check spam).</> : <>The invitation email could not be sent — use “Resend invite” from Edit, or ask them to use “Forgot password”.</>}</div>
+        <div className="callout"><b>{f.name}</b> can now sign in as <b>{pos?.title}</b>. {done.inviteSent ? <>An invitation email has been sent to <b>{f.email}</b> (ask them to check spam).</> : <>The invitation email could not be sent — use “Resend invite” from Edit, or ask them to press “Email me a sign-in link” on the sign-in page.</>}</div>
       </Modal>
     );
 
@@ -196,7 +196,7 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
         <button className="btn btn-primary" disabled={busy || !valid} onClick={save}>{u ? 'Save' : busy ? 'Adding…' : 'Add and send invite'}</button>
       </>}>
       <Field label="Full name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
-      <Field label="Email" hint={u ? 'The sign-in email cannot be changed.' : 'They get a link at this address to set their password.'}><input className="input" type="email" value={f.email} disabled={!!u} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+      <Field label="Email" hint={u ? 'The sign-in email cannot be changed.' : 'They get an invitation email at this address.'}><input className="input" type="email" value={f.email} disabled={!!u} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
       <Field label="Position" hint="The position decides what they can access.">
         <select className="select" value={f.positionId} onChange={(e) => setF({ ...f, positionId: e.target.value })}>
           {choosable.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
@@ -218,7 +218,7 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
         </Field>
       )}
       {u && <Field label="Individual responsibilities (optional)"><textarea className="textarea" value={f.responsibilities} onChange={(e) => setF({ ...f, responsibilities: e.target.value })} /></Field>}
-      {u && <div className="row small"><span className="muted">Sign-in email: {u.email}</span><button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(() => api.sendInvite(u.email), 'Password-setup email sent')}>Resend invite</button></div>}
+      {u && <div className="row small"><span className="muted">Sign-in email: {u.email}</span><button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(() => api.sendInvite(u.email), 'Invitation email sent')}>Resend invite</button></div>}
       {u && confirm === 'remove' && (
         <Confirm title={`Remove ${u.name}?`} danger confirmLabel="Remove access" message="They lose access to everything immediately. Their history and credits are kept and you can restore them later. To keep their access to their own history, mark them as alumni instead."
           onClose={() => setConfirm(null)} onConfirm={async () => { if (await run(() => api.updateMember(u.id, { status: 'removed' }, u), 'Access removed')) onClose(); }} />
