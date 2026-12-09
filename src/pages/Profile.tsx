@@ -49,7 +49,7 @@ export function ProfilePage() {
           </section>
           <section className="card card-pad stack">
             <h2>Password</h2>
-            <p className="small muted">We'll email you a secure link to set a new password.</p>
+            <p className="small muted">We'll email you a secure link to choose a new password.</p>
             <button className="btn" disabled={busy} onClick={() => run(() => api.sendPasswordEmail(profile.email), 'Check your email for the link')}>Send password reset email</button>
           </section>
         </div>
