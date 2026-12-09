@@ -6,9 +6,35 @@ import * as api from '../lib/api';
 import { normRole } from '../lib/access';
 import { MAX_HODS } from '../lib/structure';
 import type { Position, UserProfile } from '../lib/types';
-import { Avatar, Confirm, Empty, Field, Modal, useAction } from '../components/ui';
+import { Avatar, Confirm, Empty, Field, Modal, useAction, useToast } from '../components/ui';
 import { PersonCard, RoleBadge, bySeniority, displayTitle } from '../components/people';
-import { IconMail, IconPlus, IconUsers } from '../components/icons';
+import { IconChat, IconMail, IconPlus, IconUsers } from '../components/icons';
+import { hubUrl } from '../lib/paths';
+
+/** A ready-to-send WhatsApp message telling a new member how to get in. */
+function inviteMessage(name: string, email: string) {
+  const first = name.trim().split(/\s+/)[0];
+  return [
+    `Hi ${first}! Your ElevateX Hub account is ready.`,
+    '',
+    `1. Open ${hubUrl()}`,
+    `2. Type ${email.trim().toLowerCase()} and press “Email me a sign-in link”`,
+    "3. Open the email and tap the link. You're in! (Check spam if you can't see it.)",
+  ].join('\n');
+}
+const whatsAppLink = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+function useCopy() {
+  const toast = useToast();
+  return async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Copied');
+    } catch {
+      toast("Couldn't copy — select the text and copy it yourself.", 'error');
+    }
+  };
+}
 
 export { RoleBadge };
 
@@ -157,6 +183,7 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
     responsibilities: u?.responsibilities ?? '',
   });
   const [done, setDone] = useState<{ inviteSent: boolean } | null>(null);
+  const copy = useCopy();
   const [confirm, setConfirm] = useState<'remove' | 'restore' | 'alumni' | null>(null);
   const { busy, run } = useAction();
 
@@ -181,8 +208,15 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
 
   if (done)
     return (
-      <Modal title="Person added" onClose={onClose} footer={<button className="btn btn-primary" onClick={onClose}>Done</button>}>
+      <Modal title="Person added" onClose={onClose} footer={<>
+        <button className="btn" onClick={() => copy(inviteMessage(f.name, f.email))}>Copy message</button>
+        <a className="btn" href={whatsAppLink(inviteMessage(f.name, f.email))} target="_blank" rel="noopener noreferrer"><IconChat />Send on WhatsApp</a>
+        <button className="btn btn-primary" onClick={onClose}>Done</button>
+      </>}>
         <div className="callout"><b>{f.name}</b> can now sign in as <b>{pos?.title}</b>. {done.inviteSent ? <>An invitation email has been sent to <b>{f.email}</b> (ask them to check spam).</> : <>The invitation email could not be sent — use “Resend invite” from Edit, or ask them to press “Email me a sign-in link” on the sign-in page.</>}</div>
+        <Field label="Also send them this on WhatsApp" hint="Emails sometimes land in spam. A WhatsApp message makes sure they know how to get in.">
+          <textarea className="textarea" readOnly value={inviteMessage(f.name, f.email)} rows={6} onFocus={(e) => e.currentTarget.select()} />
+        </Field>
       </Modal>
     );
 
@@ -218,7 +252,7 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
         </Field>
       )}
       {u && <Field label="Individual responsibilities (optional)"><textarea className="textarea" value={f.responsibilities} onChange={(e) => setF({ ...f, responsibilities: e.target.value })} /></Field>}
-      {u && <div className="row small"><span className="muted">Sign-in email: {u.email}</span><button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(() => api.sendInvite(u.email), 'Invitation email sent')}>Resend invite</button></div>}
+      {u && <div className="row small"><span className="muted">Sign-in email: {u.email}</span><button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(() => api.sendInvite(u.email), 'Invitation email sent')}>Resend invite</button><button className="btn btn-sm btn-ghost" onClick={() => copy(inviteMessage(u.name, u.email))}>Copy WhatsApp invite</button></div>}
       {u && confirm === 'remove' && (
         <Confirm title={`Remove ${u.name}?`} danger confirmLabel="Remove access" message="They lose access to everything immediately. Their history and credits are kept and you can restore them later. To keep their access to their own history, mark them as alumni instead."
           onClose={() => setConfirm(null)} onConfirm={async () => { if (await run(() => api.updateMember(u.id, { status: 'removed' }, u), 'Access removed')) onClose(); }} />

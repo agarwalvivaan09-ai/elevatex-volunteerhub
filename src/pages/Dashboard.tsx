@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMe } from '../context/AuthContext';
 import { summarise, useData } from '../context/DataContext';
@@ -12,6 +13,8 @@ import { ActivityRow, WhereCard } from '../components/activity';
 import { PersonCard, displayTitle } from '../components/people';
 import { Avatar, CreditsBadge, Empty, RequestBadge } from '../components/ui';
 import { IconCalendar, IconInbox, IconPlus, IconTask, IconVideo } from '../components/icons';
+import { useInstallButton } from '../components/install';
+import { isPhone } from '../lib/install';
 
 export function DashboardPage() {
   const { profile, can } = useMe();
@@ -80,6 +83,7 @@ export function DashboardPage() {
       ))}
 
       <Onboarding />
+      <InstallNudge />
 
       <div className="stats">
         <div className="card stat"><div className="label">Credits</div><div className="value">{stats.credits}</div><div className="hint">From drives, events and meetings</div></div>
@@ -230,5 +234,24 @@ function Onboarding() {
         })}
       </ul>
     </section>
+  );
+}
+
+const NUDGE_HIDDEN = 'elevatex.installNudgeHidden';
+
+/** On phones, until installed or dismissed: offer to put the Hub on the home screen. */
+function InstallNudge() {
+  const installer = useInstallButton();
+  const [hidden, setHidden] = useState(() => localStorage.getItem(NUDGE_HIDDEN) === '1');
+  if (installer.installed || hidden || !isPhone()) return installer.steps;
+  return (
+    <div className="card card-pad spread" style={{ marginBottom: 20 }}>
+      <div className="row"><IconPlus width={20} /><div><b>Install the Hub app</b><p className="small muted">Open it from your home screen, and stay signed in.</p></div></div>
+      <div className="row">
+        <button className="btn btn-sm btn-ghost" onClick={() => { localStorage.setItem(NUDGE_HIDDEN, '1'); setHidden(true); }}>Not now</button>
+        <button className="btn btn-sm btn-primary" onClick={installer.start}>Install</button>
+      </div>
+      {installer.steps}
+    </div>
   );
 }
