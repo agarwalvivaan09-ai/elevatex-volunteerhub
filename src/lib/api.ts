@@ -26,6 +26,7 @@ import { TYPE_LABEL } from './types';
 import { computeEdpi, EDPI_SETTINGS } from './edpi';
 import { DEPARTMENTS, LEGACY_DEPARTMENTS, LEGACY_POSITIONS, POSITIONS } from './structure';
 import { isCoreRole } from './access';
+import { hubUrl } from './paths';
 import { fmtDateTime } from './format';
 
 /** Recursively turn Firestore Timestamps into JS Dates. */
@@ -183,7 +184,6 @@ export const sendInvite = (email: string) => sendSignInEmail(email);
 
 // ---------------------------------------------------------------- sign-in emails
 /** Where the email links bring people back to: the Hub itself. */
-const hubUrl = () => new URL(import.meta.env.BASE_URL, window.location.origin).href;
 /** Remembers which address a sign-in link was sent to, so opening it on this device signs straight in. */
 export const EMAIL_FOR_SIGN_IN = 'elevatex.emailForSignIn';
 

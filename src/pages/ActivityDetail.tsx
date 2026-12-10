@@ -15,8 +15,9 @@ import {
 } from '../components/ui';
 import { WhereCard } from '../components/activity';
 import { displayTitle } from '../components/people';
-import { IconCalendar, IconCheck, IconChevronLeft, IconClock, IconLead, IconLink, IconMail, IconPin, IconPlus, IconUsers } from '../components/icons';
+import { IconCalendar, IconChat, IconCheck, IconChevronLeft, IconClock, IconLead, IconLink, IconMail, IconPin, IconPlus, IconUsers } from '../components/icons';
 import { EdpiPanel } from './EdpiPanel';
+import { hubUrl } from '../lib/paths';
 
 type Tab = 'overview' | 'volunteers' | 'attendance' | 'photos' | 'edpi';
 
@@ -31,6 +32,18 @@ function calendarLink(a: Activity) {
     location: a.mode === 'online' ? a.meetingUrl ?? 'Online' : a.venue,
   });
   return `https://calendar.google.com/calendar/render?${p}`;
+}
+
+/** A WhatsApp message inviting people to volunteer, with a link to the activity in the Hub. */
+function whatsAppShareLink(a: Activity) {
+  const text = [
+    a.title,
+    `When: ${fmtRange(a.startAt, a.endAt)}`,
+    a.mode === 'online' ? 'Where: Online' : a.venue ? `Where: ${a.venue}` : '',
+    '',
+    `Volunteer on the ElevateX Hub: ${hubUrl(`activities/${a.id}`)}`,
+  ].filter((line, i, all) => line || all[i - 1]).join('\n');
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 /** Live spot counter + waitlist for one activity (readable by every member). */
@@ -103,6 +116,7 @@ export function ActivityDetailPage() {
         </div>
         <div className="page-actions">
           {a.status === 'upcoming' && <a className="btn" href={calendarLink(a)} target="_blank" rel="noopener noreferrer"><IconCalendar />Add to calendar</a>}
+          {!isMeeting && a.status === 'upcoming' && <a className="btn" href={whatsAppShareLink(a)} target="_blank" rel="noopener noreferrer"><IconChat />Share on WhatsApp</a>}
           {!isMeeting && (canManage || can.isCore) && a.status === 'completed' && <Link to={`/activities/${a.id}/report`} className="btn">Drive report</Link>}
           {canManage && <Link to={`/activities/${a.id}/edit`} className="btn">Edit</Link>}
           {canManage && a.status === 'upcoming' && <button className="btn btn-ok" onClick={() => setConfirm('complete')}><IconCheck />Mark completed</button>}
