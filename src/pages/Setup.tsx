@@ -2,7 +2,8 @@ import { LOGO } from '../lib/paths';
 import { useEffect, useState } from 'react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../lib/firebase';
-import { adminExists, bootstrapChairman } from '../lib/api';
+import { adminExists, bootstrapChairman, requestToJoin } from '../lib/api';
+import { DEPARTMENTS } from '../lib/structure';
 import { Field, Loading, friendlyError } from '../components/ui';
 import { useAuthState } from '../context/AuthContext';
 
@@ -26,6 +27,7 @@ export function SetupPage() {
   const user = s.status === 'noProfile' ? s.user : null;
   const [canClaim, setCanClaim] = useState<boolean | null>(null);
   const [name, setName] = useState(user?.displayName ?? '');
+  const [dept, setDept] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -67,10 +69,49 @@ export function SetupPage() {
 
   return (
     <Shell>
-      <h1>Account not registered</h1>
+      <div>
+        <h1>Ask to join the Hub</h1>
+        <p className="muted" style={{ marginTop: 6 }}>
+          You're signed in as <b>{user?.email}</b>, but you haven't been added to the ElevateX Hub yet.
+          Ask to join and the Chairman, Vice Chairman, CEO, COO or Head of HR will approve you.
+        </p>
+      </div>
+      {error && <div className="callout bad">{error}</div>}
+      <Field label="Your full name">
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      </Field>
+      <Field label="Department you're joining (if you know it)">
+        <select className="select" value={dept} onChange={(e) => setDept(e.target.value)}>
+          <option value="">Not sure yet</option>
+          {DEPARTMENTS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+      </Field>
+      <button
+        className="btn btn-primary"
+        disabled={busy || !name.trim()}
+        onClick={async () => {
+          setBusy(true);
+          setError('');
+          try { await requestToJoin(name, dept || null); } catch (e) { setError(friendlyError(e)); setBusy(false); }
+        }}
+      >
+        {busy ? 'Sending…' : 'Ask to join'}
+      </button>
+      <button className="btn btn-ghost" onClick={() => signOut(auth)}>Sign out</button>
+    </Shell>
+  );
+}
+
+/** Asked to join; waiting for a people manager to approve. */
+export function WaitingPage() {
+  const s = useAuthState();
+  const profile = s.status === 'pending' ? s.profile : null;
+  return (
+    <Shell>
+      <h1>Waiting to be approved</h1>
       <p className="muted">
-        You're signed in as <b>{user?.email}</b>, but this account hasn't been added to ElevateX Hub.
-        Ask the Chairman or Vice Chairman to add you using this exact email address, then sign in again.
+        Thanks{profile ? `, ${profile.name.split(/\s+/)[0]}` : ''}! Your request to join the ElevateX Hub has been sent.
+        The Chairman, Vice Chairman, CEO, COO or Head of HR will approve you soon. This page opens the Hub by itself once they do.
       </p>
       <button className="btn" onClick={() => signOut(auth)}>Sign out</button>
     </Shell>

@@ -16,7 +16,7 @@ export interface NavSection { label: string | null; items: NavItem[] }
 /** One definition of the app's navigation, used by the sidebar, the phone tab bar and the More page. */
 export function useNav() {
   const { profile, can } = useMe();
-  const { notifications, tasks, activities, announcements, polls, applications, feedback, deptRequests, certRequests, departmentById } = useData();
+  const { notifications, tasks, activities, announcements, polls, applications, feedback, deptRequests, certRequests, departmentById, users } = useData();
 
   const unread = notifications.filter((n) => !n.read).length;
   const openTasks = tasks.filter((t) => t.assigneeUid === profile.id && t.status !== 'done').length;
@@ -28,6 +28,7 @@ export function useNav() {
   const newAnnouncements = announcements.filter((a) => a.createdBy !== profile.id && !seen.has(a.id)).length;
   const openPolls = polls.filter(pollIsOpen).length;
   const newApplications = applications.filter((a) => a.status === 'new').length;
+  const waitingPeople = can.canManagePeople ? users.filter((u) => u.status === 'pending').length : 0;
   const myDept = profile.departmentId ? departmentById.get(profile.departmentId) : undefined;
 
   const sections: NavSection[] = [
@@ -58,7 +59,7 @@ export function useNav() {
           label: 'Core team',
           items: [
             { to: '/review', label: 'Approvals', icon: <IconInbox />, count: approvals, hint: 'Drive proposals' },
-            { to: '/members', label: 'People', icon: <IconUsers />, hint: 'Everyone at ElevateX' },
+            { to: '/members', label: 'People', icon: <IconUsers />, count: waitingPeople, hint: waitingPeople ? 'People waiting to be added' : 'Everyone at ElevateX' },
             ...(can.canReviewApplications ? [{ to: '/applications', label: 'Applications', icon: <IconInbox />, count: newApplications, hint: 'People who applied on elevate-x.in' }] : []),
             { to: '/analytics', label: 'Analytics', icon: <IconChart />, hint: 'Credits and drive scores' },
             { to: '/report', label: 'Monthly report', icon: <IconCalendar />, hint: 'Print-ready summary of a month' },
@@ -86,7 +87,7 @@ export function useNav() {
     { to: '/meetings', label: 'Meetings', icon: <IconVideo /> },
     { to: '/tasks', label: 'Tasks', icon: <IconTask />, count: openTasks },
   ];
-  const moreCount = unread + approvals + hr + newAnnouncements + openPolls + newApplications;
+  const moreCount = unread + approvals + hr + newAnnouncements + openPolls + newApplications + waitingPeople;
 
   return { sections, tabs, moreCount, unread };
 }

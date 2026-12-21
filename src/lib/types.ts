@@ -5,7 +5,8 @@ import type { EdpiBreakdown } from './edpi';
  * Legacy v1 values ('admin', 'core') are still accepted and mapped in access.ts.
  */
 export type Role = 'chairman' | 'vice_chairman' | 'executive' | 'board' | 'hod' | 'member' | 'admin' | 'core';
-export type UserStatus = 'active' | 'removed' | 'alumni';
+/** 'pending': signed in before being added and asked to join; a people manager approves or declines them. */
+export type UserStatus = 'active' | 'removed' | 'alumni' | 'pending';
 
 export interface UserProfile {
   id: string; // = Firebase Auth uid

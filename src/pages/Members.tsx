@@ -61,7 +61,8 @@ function PeoplePage() {
 
   const match = (u: UserProfile) => !q || `${u.name} ${u.email} ${displayTitle(u, positionById)} ${u.departmentId ? departmentById.get(u.departmentId)?.name ?? '' : ''}`.toLowerCase().includes(q.toLowerCase());
   const active = users.filter((u) => u.status === 'active').filter(match).sort(bySeniority);
-  const tableRows = users.filter((u) => showRemoved || u.status === 'active').filter(match).sort(bySeniority);
+  const tableRows = users.filter((u) => u.status === 'active' || (showRemoved && u.status !== 'pending')).filter(match).sort(bySeniority);
+  const waiting = can.canManagePeople ? users.filter((u) => u.status === 'pending').sort((a, b) => a.name.localeCompare(b.name)) : [];
 
   const leadership = active.filter((u) => ['chairman', 'vice_chairman', 'executive'].includes(normRole(u.role)));
   const board = active.filter((u) => normRole(u.role) === 'board');
@@ -80,6 +81,21 @@ function PeoplePage() {
           {can.canManagePeople && <button className="btn btn-primary" onClick={() => setAdding(true)}><IconPlus />Add person</button>}
         </div>
       </div>
+
+      {waiting.length > 0 && (
+        <section className="card card-pad stack-sm" style={{ marginBottom: 16 }}>
+          <div>
+            <h2 style={{ margin: 0 }}>Waiting to be added · {waiting.length}</h2>
+            <p className="small muted" style={{ marginTop: 4 }}>These people signed in to the Hub and asked to join. Approve them with the right position and department, or decline.</p>
+          </div>
+          {waiting.map((u) => (
+            <div key={u.id} className="spread" style={{ gap: 12 }}>
+              <div className="person"><Avatar name={u.name} size="sm" /><div><b>{u.name}</b><div className="tiny muted">{u.email}{u.departmentId ? ` · asked for ${departmentById.get(u.departmentId)?.name ?? u.departmentId}` : ''}</div></div></div>
+              <button className="btn btn-primary btn-sm" onClick={() => setEditing(u)}>Review</button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="spread" style={{ marginBottom: 16 }}>
         <div className="segmented" role="group" aria-label="View">
@@ -184,7 +200,8 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
   });
   const [done, setDone] = useState<{ inviteSent: boolean } | null>(null);
   const copy = useCopy();
-  const [confirm, setConfirm] = useState<'remove' | 'restore' | 'alumni' | null>(null);
+  const [confirm, setConfirm] = useState<'remove' | 'restore' | 'alumni' | 'decline' | null>(null);
+  const pending = u?.status === 'pending';
   const { busy, run } = useAction();
 
   const choosable = memberOnly ? positions.filter((p) => p.id === 'member') : positions.filter((p) => p.role !== 'chairman' && (p.role !== 'vice_chairman' || can.isChair));
@@ -199,7 +216,8 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
   async function save() {
     const data = { name: f.name, email: f.email, positionId: f.positionId, role, departmentId, title: f.title.trim() || null };
     if (u) {
-      const ok = await run(() => api.updateMember(u.id, { name: f.name.trim(), positionId: f.positionId, role, departmentId, title: data.title, responsibilities: f.responsibilities.trim() || null }, u), 'Saved');
+      const approving = u.status === 'pending';
+      const ok = await run(() => api.updateMember(u.id, { name: f.name.trim(), positionId: f.positionId, role, departmentId, title: data.title, responsibilities: f.responsibilities.trim() || null, ...(approving ? { status: 'active' as const } : {}) }, u), approving ? `${f.name.trim()} can now use the Hub` : 'Saved');
       if (ok) onClose();
     } else {
       await run(async () => { const r = await api.addMember(data); await onAdded?.(r.uid); setDone(r); });
@@ -221,14 +239,16 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
     );
 
   return (
-    <Modal title={u ? `Edit ${u.name}` : 'Add a person'} onClose={onClose}
+    <Modal title={pending ? `Approve ${u?.name}` : u ? `Edit ${u.name}` : 'Add a person'} onClose={onClose}
       footer={<>
-        {u && (u.status === 'active'
+        {pending && <button className="btn btn-danger" style={{ marginRight: 'auto' }} onClick={() => setConfirm('decline')}>Decline</button>}
+        {u && !pending && (u.status === 'active'
           ? <div className="row" style={{ marginRight: 'auto' }}><button className="btn btn-danger" onClick={() => setConfirm('remove')}>Remove access</button><button className="btn" onClick={() => setConfirm('alumni')}>Mark as alumni</button></div>
           : <button className="btn btn-ok" style={{ marginRight: 'auto' }} onClick={() => setConfirm('restore')}>{u.status === 'alumni' ? 'Make active again' : 'Restore access'}</button>)}
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary" disabled={busy || !valid} onClick={save}>{u ? 'Save' : busy ? 'Adding…' : 'Add and send invite'}</button>
+        <button className="btn btn-primary" disabled={busy || !valid} onClick={save}>{pending ? 'Approve and add' : u ? 'Save' : busy ? 'Adding…' : 'Add and send invite'}</button>
       </>}>
+      {pending && <div className="callout">{u?.name} signed in and asked to join{u?.departmentId ? ` the ${departments.find((d) => d.id === u.departmentId)?.name ?? ''} department` : ''}. Check the details, choose their position and department, then approve.</div>}
       <Field label="Full name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
       <Field label="Email" hint={u ? 'The sign-in email cannot be changed.' : 'They get an invitation email at this address.'}><input className="input" type="email" value={f.email} disabled={!!u} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
       <Field label="Position" hint="The position decides what they can access.">
@@ -251,8 +271,12 @@ export function PersonModal({ u, onClose, prefill, onAdded, memberOnly }: { u?: 
           <input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
         </Field>
       )}
-      {u && <Field label="Individual responsibilities (optional)"><textarea className="textarea" value={f.responsibilities} onChange={(e) => setF({ ...f, responsibilities: e.target.value })} /></Field>}
-      {u && <div className="row small"><span className="muted">Sign-in email: {u.email}</span><button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(() => api.sendInvite(u.email), 'Invitation email sent')}>Resend invite</button><button className="btn btn-sm btn-ghost" onClick={() => copy(inviteMessage(u.name, u.email))}>Copy WhatsApp invite</button></div>}
+      {u && !pending && <Field label="Individual responsibilities (optional)"><textarea className="textarea" value={f.responsibilities} onChange={(e) => setF({ ...f, responsibilities: e.target.value })} /></Field>}
+      {u && !pending && <div className="row small"><span className="muted">Sign-in email: {u.email}</span><button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(() => api.sendInvite(u.email), 'Invitation email sent')}>Resend invite</button><button className="btn btn-sm btn-ghost" onClick={() => copy(inviteMessage(u.name, u.email))}>Copy WhatsApp invite</button></div>}
+      {u && confirm === 'decline' && (
+        <Confirm title={`Decline ${u.name}?`} danger confirmLabel="Decline" message="They won't get access to the Hub. You can still restore them later from People → Manage → Show alumni & removed."
+          onClose={() => setConfirm(null)} onConfirm={async () => { if (await run(() => api.updateMember(u.id, { status: 'removed' }, u), 'Request declined')) onClose(); }} />
+      )}
       {u && confirm === 'remove' && (
         <Confirm title={`Remove ${u.name}?`} danger confirmLabel="Remove access" message="They lose access to everything immediately. Their history and credits are kept and you can restore them later. To keep their access to their own history, mark them as alumni instead."
           onClose={() => setConfirm(null)} onConfirm={async () => { if (await run(() => api.updateMember(u.id, { status: 'removed' }, u), 'Access removed')) onClose(); }} />

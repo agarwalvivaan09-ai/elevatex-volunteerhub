@@ -6,7 +6,7 @@ import { firebaseConfigured } from './lib/firebase';
 import { Layout } from './components/Layout';
 import { Loading, ToastProvider } from './components/ui';
 import { LoginPage } from './pages/Login';
-import { SetupPage, RemovedPage, NotConfiguredPage } from './pages/Setup';
+import { SetupPage, RemovedPage, NotConfiguredPage, WaitingPage } from './pages/Setup';
 import { DashboardPage } from './pages/Dashboard';
 
 // Everything except sign-in and the dashboard loads on demand, so the Hub opens faster on phones.
@@ -49,6 +49,7 @@ function Gate() {
   if (s.status === 'loading') return <Loading />;
   if (s.status === 'signedOut') return <LoginPage />;
   if (s.status === 'noProfile') return <SetupPage />;
+  if (s.status === 'pending') return <WaitingPage />;
   if (s.status === 'removed') return <RemovedPage />;
   if (s.status === 'alumni') return <Suspense fallback={<Loading />}><AlumniPage /></Suspense>;
   return (

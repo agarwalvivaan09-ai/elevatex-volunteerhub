@@ -152,12 +152,12 @@ export async function addMember(input: MemberInput) {
     newUid = await createAuthAccount(email);
   } catch (e: unknown) {
     const code = (e as { code?: string }).code;
-    if (code === 'auth/email-already-in-use')
-      throw new Error('This email already has an account. If they were removed, find them in the Members list and restore them.');
+    if (code === 'auth/email-already-in-use') throw new Error(await existingAccountMessage(email));
     if (code === 'auth/invalid-email') throw new Error('That email address is not valid.');
     throw e;
   }
-  await audit('member.added', { type: 'user', id: newUid, name: input.name.trim() }, `${email} as ${input.positionId}`);
+  // The profile is saved straight after the sign-in account, before anything else, so an add
+  // can't stop halfway. If it still fails, the person can sign in and press "Ask to join".
   await setDoc(doc(db, 'users', newUid), {
     name: input.name.trim(),
     email,
@@ -171,6 +171,7 @@ export async function addMember(input: MemberInput) {
     joinedAt: serverTimestamp(),
     createdBy: uid(),
   });
+  await audit('member.added', { type: 'user', id: newUid, name: input.name.trim() }, `${email} as ${input.positionId}`);
   let inviteSent = true;
   try {
     await sendSignInEmail(email);
@@ -181,6 +182,46 @@ export async function addMember(input: MemberInput) {
 }
 
 export const sendInvite = (email: string) => sendSignInEmail(email);
+
+/**
+ * Explains why an email can't be added because it already has a sign-in account.
+ * Usually they're already in People (perhaps removed), or they signed in before being
+ * added, which creates a sign-in account but no Hub profile.
+ */
+async function existingAccountMessage(email: string): Promise<string> {
+  let existing: UserProfile | undefined;
+  try {
+    const snap = await getDocs(query(collection(db, 'users'), where('email', '==', email)));
+    existing = snap.docs.map((d) => fromFirestore<UserProfile>(d.id, d.data()))[0];
+  } catch {
+    existing = undefined;
+  }
+  if (existing?.status === 'active') return `${existing.name} is already in the Hub with this email.`;
+  if (existing?.status === 'pending')
+    return `${existing.name} has already asked to join. Approve them under “Waiting to be added” at the top of People.`;
+  if (existing?.status === 'removed' || existing?.status === 'alumni')
+    return `${existing.name} is already in People (${existing.status === 'removed' ? 'access removed' : 'alumni'}). In People → Manage, tick “Show alumni & removed”, press Edit next to them and restore them.`;
+  return 'This email already has a sign-in account but isn’t in the Hub yet. This happens when someone signs in before being added. '
+    + `Ask them to open ${hubUrl()}, sign in, and press “Ask to join”. They’ll then appear under “Waiting to be added” at the top of People, where you can approve them.`;
+}
+
+/** Someone who signed in before being added asks to join. A people manager then approves or declines them. */
+export async function requestToJoin(name: string, departmentId: string | null) {
+  const u = auth.currentUser;
+  if (!u?.email) throw new Error('Sign in first.');
+  await setDoc(doc(db, 'users', u.uid), {
+    name: name.trim(),
+    email: u.email.toLowerCase(),
+    role: 'member',
+    status: 'pending',
+    positionId: 'member',
+    departmentId,
+    title: null,
+    bio: null,
+    responsibilities: null,
+    joinedAt: serverTimestamp(),
+  });
+}
 
 // ---------------------------------------------------------------- sign-in emails
 /** Where the email links bring people back to: the Hub itself. */

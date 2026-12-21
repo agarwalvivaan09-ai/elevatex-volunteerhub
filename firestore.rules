@@ -64,7 +64,7 @@ service cloud.firestore {
       return str(d.name, 120) && d.name.size() > 0
         && str(d.email, 200)
         && d.role in ['chairman', 'vice_chairman', 'executive', 'board', 'hod', 'member', 'admin', 'core']
-        && d.status in ['active', 'removed', 'alumni']
+        && d.status in ['active', 'removed', 'alumni', 'pending']
         && (d.get('onboarding', null) == null || d.get('onboarding', null) is map)
         && (d.positionId == null || d.positionId is string)
         && (d.get('departmentId', null) == null || d.get('departmentId', null) is string)
@@ -84,6 +84,18 @@ service cloud.firestore {
         // Chairman, Vice Chairman, CEO, COO and Head of HR add people. Only the Chairman can appoint a Vice Chairman.
         (isPeopleManager() && request.resource.data.role in ['executive', 'board', 'hod', 'member'])
         || (isChair() && request.resource.data.role == 'vice_chairman')
+        // Someone who signed in before being added asks to join: only for themselves, with their own
+        // sign-in email, as a plain Member with no title. A people manager approves (status → active) or declines.
+        || (signedIn() && uid() == id
+            && exists(/databases/$(database)/documents/meta/bootstrap)
+            && request.auth.token.email is string
+            && request.resource.data.email == request.auth.token.email.lower()
+            && request.resource.data.status == 'pending'
+            && request.resource.data.role == 'member'
+            && request.resource.data.positionId == 'member'
+            && request.resource.data.title == null
+            && request.resource.data.responsibilities == null
+            && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'status', 'positionId', 'departmentId', 'title', 'bio', 'responsibilities', 'joinedAt']))
         // One-time bootstrap of the Chairman account.
         || (signedIn() && uid() == id
             && request.resource.data.role == 'chairman'

@@ -40,6 +40,7 @@ Rules that always apply:
 - **Protected roles.** Nobody can be made Chairman from the app, and the Chairman can never be removed. Only the Chairman can appoint a Vice Chairman. Each department has at most 2 heads.
 
 - **Privacy.** Members never see other members. They only see the core team, who are their point of contact, with one-tap email. Each member's dashboard shows their own contact: their department head, or the Head of HR, or the Chairman. Names on volunteer lists and feedback are copied onto those records, so organisers can see who signed up without being able to browse members.
+- **Signed in before being added?** Anyone who signs in (Google or an email link) without a Hub profile sees **Ask to join**. Their request appears under **People → Waiting to be added**, with a count on People, and the Chairman, Vice Chairman, CEO, COO or Head of HR approves it (choosing the position and department) or declines it. A request can only ever be for a plain Member, for the person's own sign-in email.
 - **Department changes go through HR.** Anyone can ask to move department from **HR → Change department**. HR members can add notes. The Head of HR, or the Chairman, Vice Chairman, CEO or COO, approves the request, and the member is moved automatically.
 
 These permissions are enforced in [`firestore.rules`](firestore.rules) and covered by `tests/rules.test.ts`.

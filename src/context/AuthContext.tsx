@@ -10,6 +10,7 @@ type AuthState =
   | { status: 'loading' }
   | { status: 'signedOut' }
   | { status: 'noProfile'; user: User }
+  | { status: 'pending'; user: User; profile: UserProfile }
   | { status: 'removed'; user: User; profile: UserProfile }
   | { status: 'alumni'; user: User; profile: UserProfile }
   | { status: 'active'; user: User; profile: UserProfile };
@@ -34,7 +35,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         (snap) => {
           if (!snap.exists()) return setState({ status: 'noProfile', user });
           const profile = fromFirestore<UserProfile>(snap.id, snap.data());
-          setState(profile.status === 'active' ? { status: 'active', user, profile } : profile.status === 'alumni' ? { status: 'alumni', user, profile } : { status: 'removed', user, profile });
+          setState(
+            profile.status === 'active' ? { status: 'active', user, profile }
+              : profile.status === 'alumni' ? { status: 'alumni', user, profile }
+                : profile.status === 'pending' ? { status: 'pending', user, profile }
+                  : { status: 'removed', user, profile },
+          );
         },
         () => setState({ status: 'noProfile', user }),
       );

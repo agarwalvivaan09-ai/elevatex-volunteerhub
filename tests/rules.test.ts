@@ -90,6 +90,33 @@ describe('people management', () => {
     await assertFails(updateDoc(doc(as('fin'), 'users/fin'), { role: 'hod' }));
     await assertSucceeds(updateDoc(doc(as('fin'), 'users/fin'), { bio: 'hello' }));
   });
+  it('someone who signed in before being added can ask to join, and nothing more', async () => {
+    const ask = { name: 'Stranger', email: 'stranger@x.org', role: 'member', status: 'pending', positionId: 'member', departmentId: 'marketing', title: null, bio: null, responsibilities: null, joinedAt: serverTimestamp() };
+    // Only as themselves, with their own sign-in email, as a waiting plain Member.
+    await assertFails(setDoc(doc(as('stranger'), 'users/someoneelse'), { ...ask, email: 'someoneelse@x.org' }));
+    await assertFails(setDoc(doc(as('stranger'), 'users/stranger'), { ...ask, email: 'other@x.org' }));
+    await assertFails(setDoc(doc(as('stranger'), 'users/stranger'), { ...ask, status: 'active' }));
+    await assertFails(setDoc(doc(as('stranger'), 'users/stranger'), { ...ask, role: 'hod', positionId: 'head-hr', departmentId: 'hr' }));
+    await assertFails(setDoc(doc(as('stranger'), 'users/stranger'), { ...ask, title: 'CEO' }));
+    await assertFails(setDoc(doc(as('stranger'), 'users/stranger'), { ...ask, extra: true }));
+    await assertSucceeds(setDoc(doc(as('stranger'), 'users/stranger'), ask));
+    // While waiting they can't approve themselves or read anything else.
+    await assertFails(updateDoc(doc(as('stranger'), 'users/stranger'), { status: 'active' }));
+    await assertFails(getDoc(doc(as('stranger'), 'activities/a1')));
+    await assertFails(getDocs(collection(as('stranger'), 'users')));
+    // People managers see and approve them; other heads and members cannot.
+    await assertSucceeds(getDocs(query(collection(as('hrhead'), 'users'), where('email', '==', 'stranger@x.org'))));
+    await assertFails(updateDoc(doc(as('cmo'), 'users/stranger'), { status: 'active' }));
+    await assertFails(updateDoc(doc(as('mkt'), 'users/stranger'), { status: 'active' }));
+    await assertSucceeds(updateDoc(doc(as('hrhead'), 'users/stranger'), { status: 'active', positionId: 'member', departmentId: 'marketing' }));
+    await assertSucceeds(getDoc(doc(as('stranger'), 'activities/a1')));
+  });
+  it('a declined request stays declined', async () => {
+    const ask = { name: 'Stranger', email: 'stranger@x.org', role: 'member', status: 'pending', positionId: 'member', departmentId: null, title: null, bio: null, responsibilities: null };
+    await assertSucceeds(setDoc(doc(as('stranger'), 'users/stranger'), ask));
+    await assertSucceeds(updateDoc(doc(as('ceo'), 'users/stranger'), { status: 'removed' }));
+    await assertFails(setDoc(doc(as('stranger'), 'users/stranger'), ask));
+  });
   it('legacy admin migrates itself to chairman', async () => {
     await seed((db) => setDoc(doc(db, 'users/legacy'), user('admin', { email: 'legacy@x.org' })));
     await assertSucceeds(updateDoc(doc(as('legacy'), 'users/legacy'), { role: 'chairman' }));
